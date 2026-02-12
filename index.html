@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GURMAN GO | Uber Eats Edition</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --uber-green: #06C167;
+            --uber-black: #000000;
+            --uber-gray: #F6F6F6;
+            --uber-border: #EEEEEE;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: white;
+            color: var(--uber-black);
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* UBER EATS DESIGN SYSTEM */
+        .nav-shadow { box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .btn-black { background: var(--uber-black); color: white; transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .btn-black:hover { transform: scale(1.02); opacity: 0.9; }
+        .btn-black:active { transform: scale(0.98); }
+        
+        .food-card { border: 1px solid transparent; transition: 0.3s ease; cursor: pointer; }
+        .food-card:hover { border-color: var(--uber-border); }
+        .food-card img { transition: 0.5s ease; }
+        .food-card:hover img { transform: scale(1.05); }
+
+        .category-pill {
+            background: var(--uber-gray);
+            border-radius: 500px;
+            padding: 8px 20px;
+            font-weight: 600;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .category-pill.active { background: var(--uber-black); color: white; }
+
+        /* SKELETON LOADING ANIMATION */
+        .skeleton {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+        }
+        @keyframes loading { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        /* CART DRAWER */
+        #cart-drawer {
+            position: fixed;
+            top: 0; right: 0;
+            height: 100vh;
+            width: 100%;
+            max-width: 450px;
+            background: white;
+            z-index: 5000;
+            transform: translateX(100%);
+            transition: transform 0.4s cubic-bezier(0.77, 0, 0.175, 1);
+            box-shadow: -10px 0 30px rgba(0,0,0,0.1);
+        }
+        #cart-drawer.open { transform: translateX(0); }
+
+        /* TRACKING PANEL */
+        #track-panel {
+            position: fixed;
+            bottom: 20px; left: 50%;
+            transform: translateX(-50%) translateY(200%);
+            width: 90%; max-width: 400px;
+            background: var(--uber-black);
+            color: white;
+            padding: 20px;
+            border-radius: 16px;
+            z-index: 4000;
+            transition: 0.5s ease;
+        }
+        #track-panel.active { transform: translateX(-50%) translateY(0); }
+
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; background: #444; }
+        .status-dot.active { background: var(--uber-green); box-shadow: 0 0 10px var(--uber-green); }
+
+        /* CUSTOM SCROLL */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <nav class="sticky top-0 bg-white z-[1000] nav-shadow px-4 md:px-12 py-4 flex justify-between items-center">
+        <div class="flex items-center gap-8">
+            <h1 class="text-2xl font-black tracking-tighter uppercase italic">Gurman<span class="text-[#06C167]">Go</span></h1>
+            <div class="hidden lg:flex bg-[#EEEEEE] rounded-full px-4 py-2 items-center gap-3 w-[400px]">
+                <i class="fas fa-search text-gray-500"></i>
+                <input type="text" id="main-search" placeholder="Taom yoki restoran qidirish..." class="bg-transparent border-none outline-none w-full text-sm font-medium">
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 md:gap-6">
+            <button onclick="toggleCart()" class="relative p-3 bg-white hover:bg-gray-100 rounded-full transition">
+                <i class="fas fa-shopping-basket text-xl"></i>
+                <span id="cart-badge" class="absolute top-1 right-1 bg-[#06C167] text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full border-2 border-white hidden">0</span>
+            </button>
+            <button id="auth-btn" class="btn-black px-6 py-2 rounded-full font-bold text-sm">Kirish</button>
+        </div>
+    </nav>
+
+    <div class="flex gap-4 overflow-x-auto px-4 md:px-12 py-6 no-scrollbar border-b border-gray-100">
+        <div class="category-pill active" onclick="filterMenu('all', this)">Barchasi</div>
+        <div class="category-pill" onclick="filterMenu('fastfood', this)">🍔 Fast Food</div>
+        <div class="category-pill" onclick="filterMenu('milliy', this)">🥘 Milliy Taomlar</div>
+        <div class="category-pill" onclick="filterMenu('ichimlik', this)">🥤 Ichimliklar</div>
+        <div class="category-pill" onclick="filterMenu('shirinlik', this)">🍰 Shirinliklar</div>
+        <div class="category-pill" onclick="filterMenu('salat', this)">🥗 Salatlar</div>
+    </div>
+
+    <section class="px-4 md:px-12 py-8">
+        <div class="w-full h-[250px] md:h-[350px] rounded-3xl overflow-hidden relative">
+            <img src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1200" class="w-full h-full object-cover">
+            <div class="absolute inset-0 bg-black/40 flex flex-col justify-center p-8 md:p-16">
+                <span class="bg-[#06C167] text-white text-xs font-black px-3 py-1 rounded w-fit mb-4">NEW EXPRESS</span>
+                <h2 class="text-4xl md:text-6xl text-white font-black mb-4 tracking-tight">Bepul yetkazib berish <br> haftaligi!</h2>
+                <p class="text-white/80 font-medium max-w-md mb-6">Birinchi buyurtmangizda 15,000 so'm chegirmaga ega bo'ling.</p>
+                <button class="btn-black !bg-white !text-black w-fit px-8 py-3 rounded-full font-black">BUYURTMA BERISH</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="px-4 md:px-12 py-10">
+        <div class="flex justify-between items-end mb-8">
+            <div>
+                <h3 class="text-2xl font-black">Siz uchun tavsiyalar</h3>
+                <p class="text-gray-400 text-sm">Eng ommabop taomlar ro'yxati</p>
+            </div>
+            <div class="flex gap-2">
+                <button class="w-10 h-10 border border-gray-200 rounded-full hover:bg-gray-100"><i class="fas fa-chevron-left"></i></button>
+                <button class="w-10 h-10 border border-gray-200 rounded-full hover:bg-gray-100"><i class="fas fa-chevron-right"></i></button>
+            </div>
+        </div>
+
+        <div id="skeleton-loader" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div class="space-y-4"> <div class="h-48 skeleton rounded-2xl"></div> <div class="h-6 skeleton w-3/4 rounded"></div> <div class="h-4 skeleton w-1/2 rounded"></div> </div>
+            <div class="space-y-4"> <div class="h-48 skeleton rounded-2xl"></div> <div class="h-6 skeleton w-3/4 rounded"></div> <div class="h-4 skeleton w-1/2 rounded"></div> </div>
+            <div class="space-y-4"> <div class="h-48 skeleton rounded-2xl"></div> <div class="h-6 skeleton w-3/4 rounded"></div> <div class="h-4 skeleton w-1/2 rounded"></div> </div>
+            <div class="space-y-4"> <div class="h-48 skeleton rounded-2xl"></div> <div class="h-6 skeleton w-3/4 rounded"></div> <div class="h-4 skeleton w-1/2 rounded"></div> </div>
+        </div>
+
+        <div id="menu-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10">
+            </div>
+    </section>
+
+    <div id="cart-drawer">
+        <div class="p-6 h-full flex flex-col">
+            <div class="flex justify-between items-center mb-10">
+                <h3 class="text-3xl font-black tracking-tighter italic">Savat</h3>
+                <button onclick="toggleCart()" class="text-2xl hover:rotate-90 transition duration-300"><i class="fas fa-times text-gray-400"></i></button>
+            </div>
+
+            <div id="cart-content" class="flex-1 overflow-y-auto space-y-6 pr-2">
+                <div class="text-center py-20 opacity-30">
+                    <i class="fas fa-shopping-bag text-6xl mb-4"></i>
+                    <p class="font-bold">Savatchangiz bo'sh</p>
+                </div>
+            </div>
+
+            <div class="border-t pt-6 space-y-4">
+                <div class="flex justify-between items-center font-bold">
+                    <span class="text-gray-500">Mahsulotlar:</span>
+                    <span id="subtotal-price">0 s.</span>
+                </div>
+                <div class="flex justify-between items-center font-bold">
+                    <span class="text-gray-500">Yetkazish:</span>
+                    <span id="delivery-price">0 s.</span>
+                </div>
+                <div class="flex justify-between items-center text-2xl font-black border-t pt-4">
+                    <span>Jami:</span>
+                    <span id="total-price" class="text-[#06C167]">0 s.</span>
+                </div>
+                <button id="checkout-btn" class="w-full btn-black py-5 rounded-2xl font-black text-lg mt-4 shadow-xl">BUYURTMANI RASMIYLASHTIRISH</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="track-panel">
+        <div class="flex items-center justify-between mb-4">
+            <h4 class="font-bold flex items-center gap-2 italic">
+                <i class="fas fa-motorcycle text-[#06C167]"></i> Buyurtma holati
+            </h4>
+            <span id="track-id" class="text-[10px] opacity-50">#00000</span>
+        </div>
+        <div class="flex justify-between mb-4 relative">
+            <div class="status-dot active" id="dot-new"></div>
+            <div class="status-dot" id="dot-preparing"></div>
+            <div class="status-dot" id="dot-on_way"></div>
+            <div class="status-dot" id="dot-delivered"></div>
+            <div class="absolute h-[2px] bg-white/10 w-full top-1/2 -translate-y-1/2 -z-10"></div>
+        </div>
+        <p id="track-msg" class="text-xs font-medium text-white/80 animate-pulse">Restoran buyurtmangizni qabul qildi...</p>
+    </div>
+
+    <div id="checkout-modal" class="fixed inset-0 z-[6000] bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-[32px] p-8 animate__animated animate__slideInUp">
+            <h3 class="text-2xl font-black mb-6 italic">Yetkazib berish manzili</h3>
+            <div class="space-y-4">
+                <div class="space-y-2">
+                    <label class="text-[10px] font-bold text-gray-400 uppercase ml-2">To'liq ismingiz</label>
+                    <input type="text" id="cust-name" class="w-full bg-gray-100 p-4 rounded-xl outline-none focus:ring-2 ring-[#06C167] transition">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] font-bold text-gray-400 uppercase ml-2">Telefon raqam</label>
+                    <input type="tel" id="cust-phone" placeholder="+998" class="w-full bg-gray-100 p-4 rounded-xl outline-none focus:ring-2 ring-[#06C167] transition">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] font-bold text-gray-400 uppercase ml-2">Manzil (Uy/Kvartira/Mo'ljal)</label>
+                    <textarea id="cust-addr" class="w-full bg-gray-100 p-4 rounded-xl outline-none h-24 focus:ring-2 ring-[#06C167] transition"></textarea>
+                </div>
+                <div class="flex gap-4 pt-4">
+                    <button onclick="closeCheckout()" class="flex-1 font-bold text-gray-400">Bekor qilish</button>
+                    <button id="confirm-order-btn" class="flex-[2] btn-black py-4 rounded-xl font-black">TASDIQLASH</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <audio id="order-sound" src="https://assets.mixkit.co/active_storage/sfx/2358/2358-preview.mp3"></audio>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, push, set, onValue, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        // CONFIGURATION (Senin Firebase bazang)
+        const firebaseConfig = {
+            databaseURL: "https://motm-68a76-default-rtdb.firebaseio.com"
+        };
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // STATE MANAGEMENT
+        let menuItems = [];
+        let cart = JSON.parse(localStorage.getItem('uber_cart')) || [];
+        let activeOrderId = localStorage.getItem('active_order');
+
+        // 1. FETCH MENU FROM FIREBASE
+        const menuRef = ref(db, 'menu_items');
+        onValue(menuRef, (snapshot) => {
+            const data = snapshot.val();
+            menuItems = [];
+            for (let key in data) {
+                menuItems.push({ id: key, ...data[key] });
+            }
+            document.getElementById('skeleton-loader').classList.add('hidden');
+            renderMenu(menuItems);
+        });
+
+        function renderMenu(items) {
+            const grid = document.getElementById('menu-grid');
+            grid.innerHTML = items.map(p => `
+                <div class="food-card group animate__animated animate__fadeIn">
+                    <div class="relative h-48 rounded-2xl overflow-hidden mb-4 bg-gray-100">
+                        <img src="${p.img}" class="w-full h-full object-cover">
+                        <button onclick="addToCart('${p.id}')" class="absolute bottom-3 right-3 bg-white w-10 h-10 rounded-full shadow-lg flex items-center justify-center hover:bg-[#06C167] hover:text-white transition active:scale-90">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h4 class="font-bold text-lg">${p.name}</h4>
+                            <p class="text-xs text-gray-400 font-medium tracking-wide">30-40 min • ${p.category}</p>
+                        </div>
+                        <div class="bg-gray-100 px-2 py-1 rounded-md text-[10px] font-black">⭐️ ${p.rating || '5.0'}</div>
+                    </div>
+                    <p class="mt-2 font-black text-[#06C167]">${parseInt(p.price).toLocaleString()} so'm</p>
+                </div>
+            `).join('');
+        }
+
+        // 2. SEARCH & FILTER
+        document.getElementById('main-search').oninput = (e) => {
+            const query = e.target.value.toLowerCase();
+            const filtered = menuItems.filter(p => p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query));
+            renderMenu(filtered);
+        };
+
+        window.filterMenu = (cat, el) => {
+            document.querySelectorAll('.category-pill').forEach(p => p.classList.remove('active'));
+            el.classList.add('active');
+            if(cat === 'all') renderMenu(menuItems);
+            else renderMenu(menuItems.filter(p => p.category === cat));
+        };
+
+        // 3. CART SYSTEM
+        window.addToCart = (id) => {
+            const product = menuItems.find(p => p.id === id);
+            const exists = cart.find(i => i.id === id);
+            
+            if(exists) exists.qty++;
+            else cart.push({...product, qty: 1});
+
+            saveCart();
+            updateCartUI();
+            if(!document.getElementById('cart-drawer').classList.contains('open')) toggleCart();
+            
+            // Haptic Feedback
+            if(window.navigator.vibrate) window.navigator.vibrate(50);
+        };
+
+        function saveCart() {
+            localStorage.setItem('uber_cart', JSON.stringify(cart));
+        }
+
+        function updateCartUI() {
+            const content = document.getElementById('cart-content');
+            const badge = document.getElementById('cart-badge');
+            
+            if(cart.length === 0) {
+                content.innerHTML = '<div class="text-center py-20 opacity-30"><i class="fas fa-shopping-bag text-6xl mb-4"></i><p class="font-bold">Savatchangiz bo\'sh</p></div>';
+                badge.classList.add('hidden');
+            } else {
+                badge.classList.remove('hidden');
+                badge.innerText = cart.reduce((a, b) => a + b.qty, 0);
+                content.innerHTML = cart.map(item => `
+                    <div class="flex gap-4 animate__animated animate__fadeInRight">
+                        <img src="${item.img}" class="w-20 h-20 rounded-xl object-cover">
+                        <div class="flex-1">
+                            <h5 class="font-bold text-sm">${item.name}</h5>
+                            <p class="text-xs text-gray-400 mb-2">${item.price.toLocaleString()} s.</p>
+                            <div class="flex items-center gap-4 bg-gray-100 w-fit px-3 py-1 rounded-full">
+                                <button onclick="changeQty('${item.id}', -1)" class="text-xs"><i class="fas fa-minus"></i></button>
+                                <span class="font-bold text-sm">${item.qty}</span>
+                                <button onclick="changeQty('${item.id}', 1)" class="text-xs"><i class="fas fa-plus"></i></button>
+                            </div>
+                        </div>
+                        <button onclick="removeFromCart('${item.id}')" class="text-gray-300 hover:text-red-500"><i class="fas fa-trash-alt"></i></button>
+                    </div>
+                `).join('');
+            }
+            calculateTotals();
+        }
+
+        window.changeQty = (id, delta) => {
+            const item = cart.find(i => i.id === id);
+            item.qty += delta;
+            if(item.qty < 1) removeFromCart(id);
+            saveCart();
+            updateCartUI();
+        };
+
+        window.removeFromCart = (id) => {
+            cart = cart.filter(i => i.id !== id);
+            saveCart();
+            updateCartUI();
+        };
+
+        function calculateTotals() {
+            const sub = cart.reduce((a, b) => a + (b.price * b.qty), 0);
+            const del = sub > 100000 || sub === 0 ? 0 : 15000;
+            document.getElementById('subtotal-price').innerText = sub.toLocaleString() + " s.";
+            document.getElementById('delivery-price').innerText = del.toLocaleString() + " s.";
+            document.getElementById('total-price').innerText = (sub + del).toLocaleString() + " s.";
+        }
+
+        window.toggleCart = () => document.getElementById('cart-drawer').classList.toggle('open');
+
+        // 4. CHECKOUT & TRACKING
+        document.getElementById('checkout-btn').onclick = () => {
+            if(cart.length === 0) return alert("Savat bo'sh!");
+            document.getElementById('checkout-modal').style.display = 'flex';
+        };
+
+        window.closeCheckout = () => document.getElementById('checkout-modal').style.display = 'none';
+
+        document.getElementById('confirm-order-btn').onclick = async () => {
+            const name = document.getElementById('cust-name').value;
+            const phone = document.getElementById('cust-phone').value;
+            const addr = document.getElementById('cust-addr').value;
+
+            if(!name || !phone || !addr) return alert("Iltimos, barcha maydonlarni to'ldiring!");
+
+            const newOrderRef = push(ref(db, 'food_orders'));
+            const orderData = {
+                customer: { name, phone, address: addr },
+                items: cart,
+                total: document.getElementById('total-price').innerText,
+                status: 'new',
+                ts: serverTimestamp()
+            };
+
+            await set(newOrderRef, orderData);
+            
+            // Audio & Vibration
+            document.getElementById('order-sound').play();
+            if(window.navigator.vibrate) window.navigator.vibrate([100, 50, 100]);
+
+            localStorage.setItem('active_order', newOrderRef.key);
+            activeOrderId = newOrderRef.key;
+            
+            cart = [];
+            saveCart();
+            updateCartUI();
+            closeCheckout();
+            toggleCart();
+            initTracking(activeOrderId);
+        };
+
+        // 5. REAL-TIME ORDER TRACKING
+        function initTracking(id) {
+            const trackRef = ref(db, `food_orders/${id}`);
+            document.getElementById('track-panel').classList.add('active');
+            document.getElementById('track-id').innerText = "#" + id.slice(-5);
+
+            onValue(trackRef, (snapshot) => {
+                const order = snapshot.val();
+                if(!order) return;
+
+                const dots = ['new', 'preparing', 'on_way', 'delivered'];
+                dots.forEach(d => document.getElementById('dot-' + d).classList.remove('active'));
+                
+                const idx = dots.indexOf(order.status);
+                for(let i=0; i<=idx; i++) {
+                    document.getElementById('dot-' + dots[i]).classList.add('active');
+                }
+
+                const msgs = {
+                    new: "Restoran buyurtmangizni qabul qildi...",
+                    preparing: "Oshpazlar taomingizni tayyorlamoqda...",
+                    on_way: "Kuryer taomingizni olib yo'lga chiqdi!",
+                    delivered: "Yoqimli ishtaha! Taom yetkazildi."
+                };
+                document.getElementById('track-msg').innerText = msgs[order.status];
+
+                if(order.status === 'delivered') {
+                    setTimeout(() => {
+                        document.getElementById('track-panel').classList.remove('active');
+                        localStorage.removeItem('active_order');
+                    }, 10000);
+                }
+            });
+        }
+
+        // INITIAL CHECK
+        updateCartUI();
+        if(activeOrderId) initTracking(activeOrderId);
+
+    </script>
+</body>
+</html>
